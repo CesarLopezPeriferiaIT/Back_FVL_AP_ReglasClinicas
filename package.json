@@ -1,0 +1,26 @@
+{
+  "name": "back-fvl-ap-reglas-clinicas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/src/index.js",
+    "typecheck": "tsc --noEmit",
+    "validate:openapi": "node scripts/validate-openapi.mjs",
+    "validate:motor-schema": "node scripts/validate-motor-schema.mjs",
+    "test": "npm run build && node --test \"dist/tests/**/*.test.js\"",
+    "test:coverage": "npm run build && node --experimental-test-coverage --test --test-coverage-lines=90 --test-coverage-branches=90 \"dist/tests/**/*.test.js\""
+  },
+  "dependencies": {
+    "ajv": "8.17.1",
+    "express": "5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3",
+    "yaml": "2.8.1"
+  }
+}
