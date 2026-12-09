@@ -22,7 +22,7 @@ export interface RuleSetPackage {
   minimumAppVersion: string;
   evaluatorCompatibility: EvaluatorCompatibility;
   digest: { algorithm: 'sha-256'; value: string };
-  signature: PackageSignature;
+  signature?: PackageSignature;
   payload: Record<string, unknown>;
 }
 

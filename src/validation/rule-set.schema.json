@@ -4,7 +4,7 @@
   "title": "ClinicalRuleSetPackage",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "resourceType", "ruleSetId", "version", "siteId", "publishedAt", "validFrom", "validUntil", "minimumAppVersion", "evaluatorCompatibility", "digest", "signature", "payload"],
+  "required": ["schemaVersion", "resourceType", "ruleSetId", "version", "siteId", "publishedAt", "validFrom", "validUntil", "minimumAppVersion", "evaluatorCompatibility", "digest", "payload"],
   "properties": {
     "schemaVersion": { "const": "1.0" },
     "resourceType": { "const": "clinical-rule-set" },
@@ -43,7 +43,7 @@
       "type": "object", "additionalProperties": false,
       "required": ["version", "pantallaInicial", "campos", "pantallas", "reglas", "reglaPorDefecto", "casos"],
       "properties": {
-        "version": { "const": "AP-base-1.0.0" },
+        "version": { "type": "string", "pattern": "^AP-base-[0-9]+\\.[0-9]+\\.[0-9]+$" },
         "pantallaInicial": { "type": "string", "minLength": 1 },
         "campos": {
           "type": "object", "minProperties": 1,
