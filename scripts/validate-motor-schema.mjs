@@ -8,6 +8,8 @@ const root = resolve(import.meta.dirname, '..');
 const schema = JSON.parse(await readFile(resolve(root, 'src/validation/rule-set.schema.json'), 'utf8'));
 const motorPath = resolve(root, '..', 'motor_reglas_ap/reglas/reglas_ap.json');
 const payload = JSON.parse(await readFile(motorPath, 'utf8'));
+const engineVersion = /^AP-base-(\d+\.\d+\.\d+)$/.exec(payload.version)?.[1];
+assert.ok(engineVersion, `Versión de motor no compatible con AP-base semver: ${payload.version}`);
 const now = new Date();
 const packageCandidate = {
   schemaVersion: '1.0',
@@ -19,7 +21,7 @@ const packageCandidate = {
   validFrom: now.toISOString(),
   validUntil: new Date(now.getTime() + 60_000).toISOString(),
   minimumAppVersion: '0.0.0',
-  evaluatorCompatibility: { engineId: 'motor_reglas_ap', minimumVersion: '1.0.0', maximumVersion: '1.0.0' },
+  evaluatorCompatibility: { engineId: 'motor_reglas_ap', minimumVersion: engineVersion, maximumVersion: engineVersion },
   digest: { algorithm: 'sha-256', value: '0'.repeat(64) },
   signature: { profile: 'jcs-jws', keyId: 'validation-only', compactJws: 'a.b.c' },
   payload,

@@ -5,9 +5,22 @@ import { ServiceError } from '../domain/errors.js';
 import { validateRuleSet } from '../validation/rule-set-validator.js';
 import { canonicalJson, loadTrust, sha256 } from './signed-release.js';
 
-export function mountedRuleRelease(path: string, trustPath: string) {
-  const trusted = loadTrust(trustPath);
+export function mountedRuleRelease(
+  path: string,
+  trustPath?: string,
+  trustPolicy: 'pending' | 'signed' = 'signed',
+) {
+  if (trustPolicy === 'signed' && !trustPath) {
+    throw new Error('Falta AP_RESOURCE_TRUST_PATH para publicar con firma.');
+  }
+  const trusted = trustPath ? loadTrust(trustPath) : undefined;
   const verify = (pack: RuleSetPackage) => {
+    if (pack.digest.value.toLowerCase() !== sha256(canonicalJson(pack.payload))) {
+      throw new ServiceError('unavailable', 'La huella de las reglas no coincide.');
+    }
+    if (trustPolicy === 'pending') return;
+    if (!trusted) throw new ServiceError('unavailable', 'No está configurada la confianza de firma.');
+    if (!pack.signature) throw new ServiceError('unavailable', 'La publicación firmada no incluye firma.');
     const { signature, ...manifest } = pack;
     const [header, payload, proof] = signature.compactJws.split('.');
     if (!header || !payload || !proof) throw new ServiceError('unavailable', 'JWS de reglas incompleto.');
@@ -15,7 +28,6 @@ export function mountedRuleRelease(path: string, trustPath: string) {
     const expectedPayload = Buffer.from(canonicalJson(manifest)).toString('base64url');
     if (!protectedHeader || protectedHeader.alg !== 'EdDSA' || protectedHeader.kid !== signature.keyId ||
         Object.keys(protectedHeader).some((key) => !['alg', 'kid', 'typ'].includes(key)) || payload !== expectedPayload ||
-        pack.digest.value.toLowerCase() !== sha256(canonicalJson(pack.payload)) ||
         !trusted(signature.keyId, `${header}.${payload}`, Buffer.from(proof, 'base64url'))) {
       throw new ServiceError('unavailable', 'La firma o la huella de las reglas no coincide.');
     }
@@ -24,8 +36,8 @@ export function mountedRuleRelease(path: string, trustPath: string) {
   if (!Array.isArray(records) || !records.length) throw new Error('Falta la publicación de reglas AP.');
   const entries = records.map((record) => {
     if (!record || typeof record.current !== 'boolean' ||
-        typeof record.approvalReference !== 'string' || !record.approvalReference.trim()) {
-      throw new Error('Cada paquete requiere referencia de aprobación y estado actual.');
+        (trustPolicy === 'signed' && (typeof record.approvalReference !== 'string' || !record.approvalReference.trim()))) {
+      throw new Error('Cada paquete requiere estado actual y, en modo firmado, referencia de aprobación.');
     }
     const pack: unknown = record.package;
     validateRuleSet(pack);
