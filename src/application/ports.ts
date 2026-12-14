@@ -1,3 +1,9 @@
+/**
+ * Ports between the rule set use cases and their repository, artifact and identity adapters.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import type { RuleSetPackage, RuleSetReference } from '../domain/rule-set.js';
 import type { ServiceError } from '../domain/errors.js';
 import type { ApprovalRecord } from '../domain/approval.js';

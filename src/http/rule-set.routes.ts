@@ -1,3 +1,9 @@
+/**
+ * Routes that return the current rule set and a rule set package.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import { Router } from 'express';
 import type { RuleSetDependencies } from '../application/ports.js';
 import { getCurrentRuleSet } from '../application/get-current-rule-set.js';

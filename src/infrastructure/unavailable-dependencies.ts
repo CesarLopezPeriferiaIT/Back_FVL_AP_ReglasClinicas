@@ -1,3 +1,9 @@
+/**
+ * Fail-closed dependencies for environments without institutional providers.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import type { RuleSetDependencies } from '../application/ports.js';
 import { createUnavailableArtifactStore } from './artifacts/unavailable-artifact-store.js';
 import { createUnavailableRuleSetRelease } from './release/unavailable-rule-set-release.js';

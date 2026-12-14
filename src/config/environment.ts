@@ -1,3 +1,9 @@
+/**
+ * Environment configuration and trust policy parsing for the rules service.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import { ServiceError } from '../domain/errors.js';
 
 export interface Environment {

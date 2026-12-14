@@ -1,3 +1,10 @@
+/**
+ * Rule set package, reference and signature entities.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
+
 export interface EvaluatorCompatibility {
   engineId: 'motor_reglas_ap';
   minimumVersion: string;

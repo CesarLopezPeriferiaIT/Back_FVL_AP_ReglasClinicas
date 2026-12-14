@@ -1,3 +1,9 @@
+/**
+ * Use cases that save a rule set draft and publish it.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import { assertRoleSeparation } from '../domain/approval.js';
 import { ServiceError } from '../domain/errors.js';
 import type { RuleSetPackage } from '../domain/rule-set.js';

@@ -1,3 +1,9 @@
+/**
+ * Entry point that reads the configuration and starts the AP clinical rules service.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import { createServer } from 'node:http';
 import { createApp } from './app.js';
 import { readEnvironment } from './config/environment.js';

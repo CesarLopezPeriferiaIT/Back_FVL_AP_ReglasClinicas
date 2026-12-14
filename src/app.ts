@@ -1,3 +1,9 @@
+/**
+ * Express application for the AP clinical rules service: health checks and rule set routes.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import type { Environment } from './config/environment.js';

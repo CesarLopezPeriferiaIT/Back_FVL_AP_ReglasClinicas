@@ -1,3 +1,10 @@
+/**
+ * Service error codes for the rules service.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
+
 export type ServiceErrorCode =
   | 'unavailable'
   | 'unauthorized'

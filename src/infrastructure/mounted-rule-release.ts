@@ -1,3 +1,9 @@
+/**
+ * Rule set publication read from a mounted file and verified by digest and signature.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import { readFileSync } from 'node:fs';
 import type { RuleSetDependencies } from '../application/ports.js';
 import type { RuleSetPackage } from '../domain/rule-set.js';

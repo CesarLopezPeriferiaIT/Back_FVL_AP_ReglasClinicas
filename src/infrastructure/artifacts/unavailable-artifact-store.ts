@@ -1,3 +1,9 @@
+/**
+ * Artifact store that fails closed when no institutional storage is configured.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import { ServiceError } from '../../domain/errors.js';
 import type { ArtifactStore } from '../../application/ports.js';
 

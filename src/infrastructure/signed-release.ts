@@ -1,3 +1,9 @@
+/**
+ * Canonical JSON, SHA-256 digest and trusted key loading for signed releases.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 

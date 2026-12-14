@@ -1,3 +1,9 @@
+/**
+ * Approval record and role separation rule.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import { ServiceError } from './errors.js';
 
 export interface ApprovalRecord {

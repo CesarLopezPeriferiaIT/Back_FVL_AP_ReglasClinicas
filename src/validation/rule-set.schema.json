@@ -71,6 +71,14 @@
               "alcance": { "type": "string", "minLength": 1 }
             }
           }
+        },
+        "parametros": {
+          "type": "object",
+          "required": ["schema", "version"],
+          "properties": {
+            "schema": { "const": "fvl.ap.parametros.v1" },
+            "version": { "type": "string", "pattern": "^AP-param-[0-9]+\\.[0-9]+\\.[0-9]+$" }
+          }
         }
       }
     }

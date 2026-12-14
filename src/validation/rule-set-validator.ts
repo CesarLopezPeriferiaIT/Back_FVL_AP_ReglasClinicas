@@ -1,3 +1,9 @@
+/**
+ * JSON schema validation of rule set packages.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import schema from './rule-set.schema.json' with { type: 'json' };
 import { ServiceError } from '../domain/errors.js';

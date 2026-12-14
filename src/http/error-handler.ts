@@ -1,3 +1,9 @@
+/**
+ * HTTP error middleware that maps failures to the message, error, code, data structure.
+ *
+ * @author Jhon E. Perez Y. <jhonperez@cbit-online.com>
+ * @version 1.0.0
+ */
 import type { ErrorRequestHandler, Request, Response } from 'express';
 import { ServiceError } from '../domain/errors.js';
 
