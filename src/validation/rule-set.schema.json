@@ -59,7 +59,19 @@
         "pantallas": { "type": "object", "minProperties": 1, "additionalProperties": { "type": "object" } },
         "reglas": { "type": "array", "minItems": 1, "items": { "type": "object" } },
         "reglaPorDefecto": { "type": "object" },
-        "casos": { "type": "array", "minItems": 1, "items": { "type": "object" } }
+        "casos": { "type": "array", "minItems": 1, "items": { "type": "object" } },
+        "validaciones": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false,
+            "required": ["estado", "fuente", "alcance"],
+            "properties": {
+              "estado": { "enum": ["pendiente", "aprobada"] },
+              "fuente": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "alcance": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
       }
     }
   }
