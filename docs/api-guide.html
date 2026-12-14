@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guía de consumo de la API de reglas clínicas AP</title>
+    <style>
+      body {
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+        color: #17212c;
+        margin: auto;
+        max-width: 78rem;
+        padding: 2rem;
+      }
+      h1,
+      h2,
+      h3 {
+        color: #064e70;
+        line-height: 1.2;
+      }
+      section {
+        margin-block: 2rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        margin-block: 1rem;
+      }
+      caption {
+        text-align: left;
+        font-weight: bold;
+      }
+      th,
+      td {
+        border: 1px solid #788892;
+        padding: 0.5rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: #e5f1f5;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, monospace;
+      }
+      code {
+        color: #713100;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        background: #eef3f5;
+        border-left: 4px solid #075c7d;
+        overflow: auto;
+        padding: 1rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      pre code {
+        color: #14354a;
+      }
+      @media print {
+        body {
+          max-width: none;
+          padding: 0;
+        }
+        pre {
+          white-space: pre-wrap;
+        }
+        section,
+        table {
+          break-inside: avoid;
+        }
+      }
+    </style>
+
+  </head>
+  <body>
+    <header>
+      <h1>Microservicio de reglas clínicas AP</h1>
+      <p>Fundación Valle del Lili · Guía técnica de consumo · API v1 · Atención al parto (AP)</p>
+      <p>
+        Ambientes: desarrollo (<code>dev</code>), calidad (<code>qas</code>) y producción
+        (<code>prd</code>). El consumidor usa el prefijo <code>/backend/{ambiente}/v{version}/</code>,
+        por ejemplo <code>/backend/dev/v1</code>. El servicio monta sus rutas en <code>{SERVICE_PREFIX}/ap</code>; con <code>SERVICE_PREFIX</code> vacío, el gateway agrega el prefijo. Las rutas <code>/healthz</code> y <code>/readyz</code> no llevan prefijo.
+      </p>
+      <p>
+        Cliente previsto: la aplicación móvil AP (React Native + Expo), sin BFF. La identidad del
+        usuario y de la instalación la valida el microservicio de login a través de su fachada de
+        autorización interna, con TLS mutuo. Las decisiones institucionales pendientes
+        (D-01, D-02, D-04, D-06, D-08, D-09) están marcadas donde aplican.
+      </p>
+      <p>Responsabilidad: publicar por sede el paquete de reglas clínicas del motor (<code>motor_reglas_ap</code>), incluidas las validaciones pendientes y los parámetros clínicos versionados, verificado por huella y, cuando aplique, por firma.</p>
+    </header>
+    <main>
+      <section>
+        <h2>Formato de respuesta</h2>
+        <p>Toda respuesta JSON usa la estructura <code>message, error, code, data</code>: <code>message</code> es el texto legible en español; <code>error</code> es <code>false</code> en éxito y <code>true</code> en error; <code>code</code> es <code>OK</code> en éxito o un código estable en mayúsculas en error; <code>data</code> contiene el resultado o <code>null</code>.</p>
+        <pre><code>{&quot;message&quot;:&quot;Paquete vigente consultado.&quot;,&quot;error&quot;:false,&quot;code&quot;:&quot;OK&quot;,&quot;data&quot;:{&quot;ruleSetId&quot;:&quot;AP-base-1.5.0&quot;,&quot;version&quot;:&quot;1.5.0&quot;,&quot;siteId&quot;:&quot;fvl-cali&quot;,&quot;validFrom&quot;:&quot;2026-12-01T00:00:00Z&quot;,&quot;validUntil&quot;:&quot;2027-12-01T00:00:00Z&quot;,&quot;evaluatorCompatibility&quot;:{&quot;engineId&quot;:&quot;motor_reglas_ap&quot;,&quot;minimumVersion&quot;:&quot;AP-base-1.5.0&quot;,&quot;maximumVersion&quot;:&quot;AP-base-1.5.0&quot;}}}</code></pre>
+        <p>Diferencia con el microservicio de login: allí <code>error</code> es un objeto y <code>code</code> el estado HTTP numérico. Unificar el contrato es una decisión pendiente con Informática; esta guía documenta el comportamiento vigente.</p>
+      </section>
+      <section>
+        <h2>Autenticación y convenciones</h2>
+        <h3>API Key de la instalación</h3>
+        <p>Envíe en cada ruta protegida la cabecera <code>X-API-Key</code> con la clave individual que entregó <code>POST /backend/{ambiente}/v1/installations/register</code> del microservicio de login. Sin clave, o con espacios o comas, la respuesta es 403.</p>
+        <h3>Token de acceso del usuario</h3>
+        <p>Envíe <code>Authorization: Bearer &lt;token&gt;</code>, emitido por el login con código. El servicio no valida el token por sí mismo: lo consulta, junto con la clave, en la fachada de autorización del login y aplica las capacidades del contexto AP.</p>
+        <p>Las rutas están en inglés con guiones medios; las fechas son ISO 8601 en UTC y los identificadores son UUID. Las respuestas con datos llevan <code>Cache-Control: no-store</code>. Use HTTPS (TLS 1.2 o superior) en los ambientes desplegados.</p>
+      </section>
+      <section>
+        <h2>Política de confianza</h2>
+        <p><code>AP_RESOURCE_TRUST_POLICY</code> define cómo se verifica cada paquete al cargar la publicación. Con <code>pending</code> (vigente en todos los ambientes hasta D-04/D-09) se exige la huella SHA-256 del payload canónico. Con <code>signed</code> se exige además la firma JWS EdDSA con una llave de <code>AP_RESOURCE_TRUST_PATH</code> y una referencia de aprobación.</p>
+        <p>El payload se valida contra un esquema cerrado: <code>version</code> con formato <code>AP-base-x.y.z</code>, pantallas, campos, reglas y casos; opcionalmente <code>validaciones</code> (estado pendiente o aprobada) y <code>parametros</code> (esquema <code>fvl.ap.parametros.v1</code> y versión <code>AP-param-x.y.z</code>). Los rangos de cada parámetro los valida la app antes de activarlos.</p>
+      </section>
+      <section>
+        <h2>Catálogo de endpoints</h2>
+        <section>
+          <h3>GET /healthz</h3>
+          <p>Pública; sin cabeceras. Indica que el proceso está vivo. No lleva prefijo.</p>
+          <pre><code>GET /healthz HTTP/1.1
+
+HTTP/1.1 200 OK
+{&quot;status&quot;:&quot;ok&quot;}</code></pre>
+          <p>Errores: ninguno.</p>
+        </section>
+        <section>
+          <h3>GET /readyz</h3>
+          <p>Pública; sin cabeceras. Indica si la fachada de identidad responde. No lleva prefijo.</p>
+          <pre><code>GET /readyz HTTP/1.1
+
+HTTP/1.1 200 OK
+{&quot;status&quot;:&quot;ready&quot;}</code></pre>
+          <p>Errores: 503 con <code>{"status":"not-ready"}</code>.</p>
+        </section>
+        <section>
+          <h3>GET /backend/dev/v1/ap/rule-sets/current?siteId={sede}</h3>
+          <p>Cabeceras <code>X-API-Key</code> y <code>Authorization</code>. Devuelve la referencia del paquete de reglas vigente para la sede, sin el contenido.</p>
+          <pre><code>GET /backend/dev/v1/ap/rule-sets/current?siteId=fvl-cali HTTP/1.1
+X-API-Key: CLAVE_EJEMPLO
+Authorization: Bearer TOKEN_EJEMPLO
+
+HTTP/1.1 200 OK
+Cache-Control: no-store
+{&quot;message&quot;:&quot;Paquete vigente consultado.&quot;,&quot;error&quot;:false,&quot;code&quot;:&quot;OK&quot;,&quot;data&quot;:{&quot;ruleSetId&quot;:&quot;AP-base-1.5.0&quot;,&quot;version&quot;:&quot;1.5.0&quot;,&quot;siteId&quot;:&quot;fvl-cali&quot;,&quot;validFrom&quot;:&quot;2026-12-01T00:00:00Z&quot;,&quot;validUntil&quot;:&quot;2027-12-01T00:00:00Z&quot;,&quot;evaluatorCompatibility&quot;:{&quot;engineId&quot;:&quot;motor_reglas_ap&quot;,&quot;minimumVersion&quot;:&quot;AP-base-1.5.0&quot;,&quot;maximumVersion&quot;:&quot;AP-base-1.5.0&quot;}}}
+
+HTTP/1.1 404 Not Found
+{&quot;message&quot;:&quot;No hay un paquete vigente disponible para la sede.&quot;,&quot;error&quot;:true,&quot;code&quot;:&quot;NOT_FOUND&quot;,&quot;data&quot;:null}</code></pre>
+          <p>Errores: <code>INVALID</code>, <code>UNAUTHORIZED</code>, <code>FORBIDDEN</code>, <code>NOT_FOUND</code>, <code>UNAVAILABLE</code>.</p>
+        </section>
+        <section>
+          <h3>GET /backend/dev/v1/ap/rule-sets/{ruleSetId}?siteId={sede}</h3>
+          <p>Cabeceras <code>X-API-Key</code> y <code>Authorization</code>. Devuelve el paquete completo con su huella y, en política <code>signed</code>, su firma. La app verifica la huella y, si el paquete trae <code>parametros</code>, los activa tras validar esquema y rangos.</p>
+          <pre><code>GET /backend/dev/v1/ap/rule-sets/AP-base-1.5.0?siteId=fvl-cali HTTP/1.1
+X-API-Key: CLAVE_EJEMPLO
+Authorization: Bearer TOKEN_EJEMPLO
+
+HTTP/1.1 200 OK
+Cache-Control: no-store
+{&quot;message&quot;:&quot;Paquete consultado.&quot;,&quot;error&quot;:false,&quot;code&quot;:&quot;OK&quot;,&quot;data&quot;:{&quot;schemaVersion&quot;:&quot;1.0&quot;,&quot;resourceType&quot;:&quot;clinical-rule-set&quot;,&quot;ruleSetId&quot;:&quot;AP-base-1.5.0&quot;,&quot;version&quot;:&quot;1.5.0&quot;,&quot;siteId&quot;:&quot;fvl-cali&quot;,&quot;publishedAt&quot;:&quot;2026-12-14T00:00:00Z&quot;,&quot;validFrom&quot;:&quot;2026-12-01T00:00:00Z&quot;,&quot;validUntil&quot;:&quot;2027-12-01T00:00:00Z&quot;,&quot;minimumAppVersion&quot;:&quot;1.0.0&quot;,&quot;evaluatorCompatibility&quot;:{&quot;engineId&quot;:&quot;motor_reglas_ap&quot;,&quot;minimumVersion&quot;:&quot;AP-base-1.5.0&quot;,&quot;maximumVersion&quot;:&quot;AP-base-1.5.0&quot;},&quot;digest&quot;:{&quot;algorithm&quot;:&quot;sha-256&quot;,&quot;value&quot;:&quot;HEX_SHA256&quot;},&quot;payload&quot;:{&quot;version&quot;:&quot;AP-base-1.5.0&quot;,&quot;pantallaInicial&quot;:&quot;P-01&quot;,&quot;campos&quot;:{},&quot;pantallas&quot;:{},&quot;reglas&quot;:[],&quot;reglaPorDefecto&quot;:{},&quot;casos&quot;:[],&quot;validaciones&quot;:{},&quot;parametros&quot;:{&quot;schema&quot;:&quot;fvl.ap.parametros.v1&quot;,&quot;version&quot;:&quot;AP-param-1.0.0&quot;}}}}</code></pre>
+          <p>Errores: <code>INVALID</code>, <code>UNAUTHORIZED</code>, <code>FORBIDDEN</code>, <code>NOT_FOUND</code>, <code>REVOKED</code>, <code>EXPIRED</code>, <code>UNAVAILABLE</code>.</p>
+        </section>
+      </section>
+      <section>
+        <h2>Códigos de error</h2>
+        <table>
+          <caption>Códigos estables</caption>
+          <thead><tr><th scope="col">Código</th><th scope="col">HTTP</th><th scope="col">Cuándo ocurre</th></tr></thead>
+          <tbody>
+<tr><td><code>INVALID</code></td><td>400</td><td>Falta <code>siteId</code> o supera 64 caracteres.</td></tr>
+<tr><td><code>UNAUTHORIZED</code></td><td>401</td><td>Token o API key ausentes, no reconocidos por la fachada o sesión sin sujeto e instalación.</td></tr>
+<tr><td><code>FORBIDDEN</code></td><td>403</td><td>La identidad no tiene permiso de lectura.</td></tr>
+<tr><td><code>NOT_FOUND</code>, <code>EXPIRED</code>, <code>REVOKED</code>, <code>INCOMPATIBLE</code></td><td>404</td><td>No hay publicación vigente para la sede, está fuera de vigencia, fue revocada o su formato no está habilitado.</td></tr>
+<tr><td><code>UNAVAILABLE</code></td><td>503</td><td>Falta un proveedor institucional, la huella o la firma no coinciden, o la identidad no responde. El mensaje es genérico.</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Variables de entorno</h2>
+        <p>Consulte <code>.env.example</code> para la plantilla completa. Los secretos, llaves y certificados se inyectan por variables de entorno y volúmenes de solo lectura; nunca se incluyen en la imagen ni en el repositorio. Repositorio, almacenamiento, perfil de firma y anclas de confianza dependen de D-01, D-02, D-04, D-08 y D-09.</p>
+        <table>
+          <caption>Configuración de operación</caption>
+          <thead><tr><th scope="col">Variable</th><th scope="col">Uso</th></tr></thead>
+          <tbody>
+<tr><td><code>NODE_ENV</code>, <code>HOST</code>, <code>PORT</code></td><td>Entorno de Node, interfaz y puerto (3000).</td></tr>
+<tr><td><code>REQUEST_TIMEOUT_MS</code></td><td>Tiempo máximo de las llamadas a la fachada (5000 ms).</td></tr>
+<tr><td><code>SERVICE_PREFIX</code></td><td>Prefijo propio opcional; vacío cuando el gateway agrega <code>/backend/{ambiente}/v1</code>.</td></tr>
+<tr><td><code>AUTHORIZATION_FACADE_URL</code></td><td>URL HTTPS de la fachada de autorización del login.</td></tr>
+<tr><td><code>AP_IDENTITY_MTLS_CERT_PATH</code>, <code>AP_IDENTITY_MTLS_KEY_PATH</code>, <code>AP_IDENTITY_MTLS_CA_PATH</code></td><td>Certificado, llave y CA del TLS mutuo hacia la fachada (montados como volumen).</td></tr>
+<tr><td><code>RULE_SETS_RELEASE_PATH</code></td><td>Archivo de publicación montado con los paquetes y cuál está vigente por sede.</td></tr>
+<tr><td><code>AP_RESOURCE_TRUST_POLICY</code></td><td><code>pending</code> o <code>signed</code>; el mismo valor en todos los ambientes.</td></tr>
+<tr><td><code>AP_RESOURCE_TRUST_PATH</code></td><td>Llaves públicas de confianza; obligatorio con <code>signed</code>.</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Ciclo completo con curl</h2>
+        <p>Requiere una API key y un token obtenidos en el microservicio de login.</p>
+        <pre><code>BASE=https://{host}/backend/dev/v1/ap
+H1=&quot;X-API-Key: $API_KEY&quot;
+H2=&quot;Authorization: Bearer $TOKEN&quot;
+
+REF=$(curl -s &quot;$BASE/rule-sets/current?siteId=fvl-cali&quot; -H &quot;$H1&quot; -H &quot;$H2&quot;)
+ID=$(echo &quot;$REF&quot; | jq -r .data.ruleSetId)
+curl -s &quot;$BASE/rule-sets/$ID?siteId=fvl-cali&quot; -H &quot;$H1&quot; -H &quot;$H2&quot; | jq .data.digest</code></pre>
+      </section>
+
+    </main>
+  </body>
+</html>
