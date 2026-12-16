@@ -38,3 +38,9 @@ export interface RuleSetReference {
 export interface PublishedRuleSet extends RuleSetPackage {
   status: 'published' | 'revoked';
 }
+
+/** Paquete único para todas las sedes (decisión R-1, 2026-12-16). */
+export const ALL_SITES = '*';
+
+export const appliesToSite = (packageSiteId: string, siteId: string): boolean =>
+  packageSiteId === ALL_SITES || packageSiteId === siteId;
