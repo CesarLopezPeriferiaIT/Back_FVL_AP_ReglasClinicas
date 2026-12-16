@@ -39,7 +39,21 @@ Las rutas de reglas requieren `Authorization: Bearer ...` y `X-API-Key`. La vali
 
 ## Publicación y paquetes
 
-No hay endpoints públicos para autoría, aprobación, publicación o revocación. En `pending`, el servicio valida estructura y SHA-256 sin exigir firma ni referencia de aprobación. En `signed`, valida el perfil de firma y conserva la referencia de aprobación declarada. El esquema acepta versiones `AP-base-MAJOR.MINOR.PATCH` del motor (incluida la actual `AP-base-1.3.0`); la app exige coincidencia exacta del payload firmado con el motor de la build en ese modo. La validación estructural no representa aprobación clínica ni sustituye D-04.
+No hay endpoints públicos para autoría, aprobación, publicación o revocación. En `pending`, el servicio valida estructura y SHA-256 sin exigir firma ni referencia de aprobación. En `signed`, valida el perfil de firma y conserva la referencia de aprobación declarada. El esquema acepta versiones `AP-base-MAJOR.MINOR.PATCH` del motor (incluida la actual `AP-base-1.3.0`); la app valida compatibilidad con el evaluador (`evaluatorCompatibility`) y usa el paquete descargado. La validación estructural no representa aprobación clínica ni sustituye D-04.
+
+## Motor de reglas desde la base de datos (`BD_CONTROL_PRENATAL`)
+
+Con las variables `AP_RULES_SQL_*`, el servicio lee el JSON del motor con una consulta simple, igual en local, dev, qas y prd: una sola fila de `mat_parametro_valor` (código `AP.REGLAS.PAQUETE`) de la versión fija `9f4c993c-92e0-4a6a-9d9a-ca22c6cfbba7` en `mat_parametro_version`. No hay autor, aprobación, publicación ni firma. No se combina con `RULE_SETS_RELEASE_PATH` y requiere `AP_RESOURCE_TRUST_POLICY=pending`.
+
+El servicio arma el paquete al vuelo: sede global (`siteId = "*"`), huella SHA-256 del JSON y `ruleSetId = ap-reglas-<huella>`. Si cambia el JSON, cambia el id: la app descarga la versión nueva para las visitas nuevas y las visitas abiertas conservan en el celular la versión con que empezaron.
+
+**Cargar o cambiar el motor (mismo procedimiento en todos los ambientes):**
+
+1. Editar `motor_reglas_ap/reglas/reglas_ap.json` (subir `version` cuando cambien reglas o valores).
+2. Generar el script: `node scripts/generar-sql-motor.mjs`. Corre los casos del motor y escribe `db/data/cargar-motor-ap.sql` (ASCII, idempotente).
+3. El DBA ejecuta `db/data/cargar-motor-ap.sql` sobre `BD_CONTROL_PRENATAL`. Crea la fila la primera vez y la actualiza después.
+
+Requiere una vez por ambiente la migración `db/migrations/001_mat_parametro_valor_texto_max.sql` (amplía `texto` a `NVARCHAR(MAX)`, aprobada por FVL). El usuario SQL del servicio solo necesita `SELECT` sobre `mat_parametro_valor`. En local, `db/local/000_mat_parametro_local.sql` crea las tablas si faltan.
 
 ## Pendientes para `dev` y promoción a `qas`
 

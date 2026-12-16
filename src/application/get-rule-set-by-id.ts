@@ -1,5 +1,6 @@
 import { ServiceError } from '../domain/errors.js';
 import type { RuleSetDependencies } from './ports.js';
+import { appliesToSite } from '../domain/rule-set.js';
 
 export async function getRuleSetById(
   dependencies: RuleSetDependencies,
@@ -11,7 +12,7 @@ export async function getRuleSetById(
   const identity = await dependencies.identity.authenticate(bearerToken, apiKey, siteId, ruleSetId);
   dependencies.authorization.assertCanRead(identity, siteId, ruleSetId);
   const ruleSet = await dependencies.repository.findPackage(ruleSetId, siteId);
-  if (!ruleSet || ruleSet.siteId !== siteId || ruleSet.ruleSetId !== ruleSetId) {
+  if (!ruleSet || !appliesToSite(ruleSet.siteId, siteId) || ruleSet.ruleSetId !== ruleSetId) {
     throw new ServiceError('not-found', 'No existe un paquete publicado para la sede solicitada.');
   }
   const now = Date.now();

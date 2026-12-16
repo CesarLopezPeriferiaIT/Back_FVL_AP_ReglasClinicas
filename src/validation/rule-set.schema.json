@@ -60,6 +60,7 @@
         "reglas": { "type": "array", "minItems": 1, "items": { "type": "object" } },
         "reglaPorDefecto": { "type": "object" },
         "casos": { "type": "array", "minItems": 1, "items": { "type": "object" } },
+        "parametros": { "type": "object" },
         "validaciones": {
           "type": "object",
           "additionalProperties": {
