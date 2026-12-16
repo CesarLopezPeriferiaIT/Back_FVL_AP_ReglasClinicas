@@ -4,9 +4,8 @@ import { AuthenticatedReadPolicy } from '../identity/authorization-policy.js';
 import { createUnavailableDependencies } from './unavailable-dependencies.js';
 import { runtimeMtlsFetch, probeIdentity } from '../identity/mtls-fetch.js';
 import { mountedRuleRelease } from './mounted-rule-release.js';
-import { createPackageVerifier } from './signed-release.js';
 import { createMssqlClient, type SqlClient } from './sql/sql-client.js';
-import { createSqlRuleRelease } from './sql/sql-rule-release.js';
+import { createSqlRuleSource } from './sql/sql-rule-release.js';
 
 export function createDependencies(
   environment: Environment,
@@ -31,18 +30,18 @@ export function createDependencies(
       console.info(JSON.stringify({ event: 'ap-rules-read', siteId, ruleSetId }));
     } };
     if (sqlConfig) {
-      if (trustPolicy === 'signed' && !trust) {
-        throw new Error('Falta AP_RESOURCE_TRUST_PATH para AP_RESOURCE_TRUST_POLICY=signed.');
+      // El motor desde la BD es una consulta simple, igual en todos los ambientes: no se firma.
+      if (trustPolicy === 'signed') {
+        throw new Error('El motor de reglas desde la BD requiere AP_RESOURCE_TRUST_POLICY=pending.');
       }
-      const sqlRelease = createSqlRuleRelease(sqlClientFactory(sqlConfig), createPackageVerifier(trustPolicy, trust));
+      const source = createSqlRuleSource(sqlClientFactory(sqlConfig));
       return {
         ...dependencies,
-        repository: sqlRelease.repository,
-        artifacts: sqlRelease.artifacts,
-        signatures: sqlRelease.signatures,
-        release: sqlRelease.release,
+        repository: source.repository,
+        artifacts: source.artifacts,
+        signatures: source.signatures,
         isReady: async () => await probeIdentity(endpoint, fetcher, environment.requestTimeoutMs) &&
-          await sqlRelease.isReady().catch(() => false),
+          await source.isReady().catch(() => false),
         audit,
       };
     }

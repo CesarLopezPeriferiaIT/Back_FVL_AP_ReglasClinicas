@@ -1,6 +1,5 @@
 -- SOLO LOCAL (Docker). Crea las tablas de parámetros versionados de FVL si no existen, con la misma
 -- definición del DDL institucional (General_creacion_base_datos.sql). En dev, qas y prd las crea FVL.
--- mat_auditoria se crea sin la llave foránea a mat_visita, porque esa tabla no existe en local.
 SET XACT_ABORT ON;
 IF DB_NAME() <> N'BD_CONTROL_PRENATAL'
     THROW 51000, 'Aplique el script sobre BD_CONTROL_PRENATAL.', 1;
@@ -41,24 +40,6 @@ IF OBJECT_ID(N'dbo.mat_parametro_valor', N'U') IS NULL
         CONSTRAINT [PK_mat_parametro_valor] PRIMARY KEY CLUSTERED ([version_id], [codigo]),
         CONSTRAINT [FK_mat_parametro_valor_1] FOREIGN KEY ([version_id]) REFERENCES [dbo].[mat_parametro_version] ([id]),
         CONSTRAINT [CK_mat_parametro_valor_1] CHECK ((numero IS NULL AND texto IS NOT NULL) OR (numero IS NOT NULL AND texto IS NULL))
-    );
-
-IF OBJECT_ID(N'dbo.mat_auditoria', N'U') IS NULL
-    CREATE TABLE [dbo].[mat_auditoria] (
-        [id] bigint IDENTITY(1,1) NOT NULL,
-        [app] char(3) NOT NULL,
-        [usuario_id] uniqueidentifier NULL,
-        [visita_id] uniqueidentifier NULL,
-        [ocurrido_en] datetimeoffset(3) NOT NULL,
-        [recibido_en] datetime2(3) NOT NULL CONSTRAINT [DF_mat_auditoria_recibido_en] DEFAULT (sysutcdatetime()),
-        [accion] varchar(40) NOT NULL,
-        [objeto_tipo] varchar(40) NOT NULL,
-        [objeto_id] uniqueidentifier NULL,
-        [exito] bit NOT NULL,
-        [correlacion_id] uniqueidentifier NULL,
-        CONSTRAINT [PK_mat_auditoria] PRIMARY KEY CLUSTERED ([id]),
-        CONSTRAINT [FK_mat_auditoria_1] FOREIGN KEY ([usuario_id]) REFERENCES [dbo].[usuario] ([uuid]),
-        CONSTRAINT [CK_mat_auditoria_1] CHECK (app IN ('AP', 'CPN', 'HPP'))
     );
 
 COMMIT;

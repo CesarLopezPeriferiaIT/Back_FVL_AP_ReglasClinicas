@@ -1,20 +1,16 @@
 import sql from 'mssql';
 
-/** Tipos de parámetro que usan los adaptadores de reglas. */
-export type SqlParamType = 'uuid' | 'text' | 'datetimeoffset' | 'binary';
+/** Tipos de parámetro que usan las consultas de reglas. */
+export type SqlParamType = 'uuid' | 'text';
 
 export interface SqlParam {
   readonly name: string;
   readonly type: SqlParamType;
-  readonly value: string | Date | Buffer | null;
+  readonly value: string | null;
 }
 
-export interface SqlExecutor {
+export interface SqlClient {
   query<T = Record<string, unknown>>(statement: string, params?: readonly SqlParam[]): Promise<T[]>;
-}
-
-export interface SqlClient extends SqlExecutor {
-  transaction<T>(work: (executor: SqlExecutor) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -33,36 +29,16 @@ interface RequestPort {
   query<T>(statement: string): Promise<{ recordset?: T[] }>;
 }
 interface PoolPort { request(): RequestPort; close(): Promise<void> }
-interface TransactionPort { begin(isolation: number): Promise<unknown>; request(): RequestPort; commit(): Promise<void>; rollback(): Promise<void> }
 
-/** Lo que el adaptador necesita de `mssql`; permite probarlo sin servidor. */
+/** Lo que el cliente necesita de `mssql`; permite probarlo sin servidor. */
 export interface MssqlDriver {
   readonly UniqueIdentifier: unknown;
   readonly NVarChar: (length: number) => unknown;
-  readonly DateTimeOffset: (scale: number) => unknown;
-  readonly VarBinary: (length: number) => unknown;
   readonly MAX: number;
-  readonly ISOLATION_LEVEL: { readonly SERIALIZABLE: number };
   readonly ConnectionPool: new (config: unknown) => { connect(): Promise<unknown> };
-  readonly Transaction: new (pool: unknown) => unknown;
 }
 
-const typeOf = (driver: MssqlDriver, type: SqlParamType): unknown => {
-  switch (type) {
-    case 'uuid': return driver.UniqueIdentifier;
-    case 'text': return driver.NVarChar(driver.MAX);
-    case 'datetimeoffset': return driver.DateTimeOffset(3);
-    case 'binary': return driver.VarBinary(32);
-  }
-};
-
-const run = async <T>(driver: MssqlDriver, request: RequestPort, statement: string, params: readonly SqlParam[]) => {
-  for (const param of params) request.input(param.name, typeOf(driver, param.type), param.value);
-  const result = await request.query<T>(statement);
-  return result.recordset ?? [];
-};
-
-/** Cliente `mssql` con conexión diferida; las transacciones son SERIALIZABLE. */
+/** Cliente `mssql` de solo lectura con conexión diferida. */
 export function createMssqlClient(
   config: SqlConnectionConfig,
   driver: MssqlDriver = sql as unknown as MssqlDriver,
@@ -80,20 +56,12 @@ export function createMssqlClient(
     return pool;
   };
   return {
-    async query(statement, params = []) {
-      return run(driver, (await connect()).request(), statement, params);
-    },
-    async transaction(work) {
-      const tx = new driver.Transaction(await connect()) as TransactionPort;
-      await tx.begin(driver.ISOLATION_LEVEL.SERIALIZABLE);
-      try {
-        const result = await work({ query: (statement, params = []) => run(driver, tx.request(), statement, params) });
-        await tx.commit();
-        return result;
-      } catch (error) {
-        await tx.rollback().catch(() => undefined);
-        throw error;
+    async query<T>(statement: string, params: readonly SqlParam[] = []) {
+      const request = (await connect()).request();
+      for (const param of params) {
+        request.input(param.name, param.type === 'uuid' ? driver.UniqueIdentifier : driver.NVarChar(driver.MAX), param.value);
       }
+      return (await request.query<T>(statement)).recordset ?? [];
     },
     async close() {
       const current = pool;
@@ -102,8 +70,3 @@ export function createMssqlClient(
     },
   };
 }
-
-/** Violación de unicidad de SQL Server (2601 índice único, 2627 restricción única). */
-export const isUniqueViolation = (error: unknown): boolean =>
-  typeof error === 'object' && error !== null && 'number' in error &&
-  ((error as { number: unknown }).number === 2601 || (error as { number: unknown }).number === 2627);

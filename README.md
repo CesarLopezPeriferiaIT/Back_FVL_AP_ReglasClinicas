@@ -41,26 +41,19 @@ Las rutas de reglas requieren `Authorization: Bearer ...` y `X-API-Key`. La vali
 
 No hay endpoints públicos para autoría, aprobación, publicación o revocación. En `pending`, el servicio valida estructura y SHA-256 sin exigir firma ni referencia de aprobación. En `signed`, valida el perfil de firma y conserva la referencia de aprobación declarada. El esquema acepta versiones `AP-base-MAJOR.MINOR.PATCH` del motor (incluida la actual `AP-base-1.3.0`); la app valida compatibilidad con el evaluador (`evaluatorCompatibility`) y usa el paquete descargado. La validación estructural no representa aprobación clínica ni sustituye D-04.
 
-## Paquetes desde la base de datos (`BD_CONTROL_PRENATAL`)
+## Motor de reglas desde la base de datos (`BD_CONTROL_PRENATAL`)
 
-Con las variables `AP_RULES_SQL_*`, el servicio lee el paquete vigente desde las tablas de FVL `mat_parametro_version` (una fila por versión; `id` = `ruleSetId`) y `mat_parametro_valor` (`AP.REGLAS.PAQUETE` con el JSON completo del paquete). No se puede combinar con `RULE_SETS_RELEASE_PATH`. El paquete es global (`siteId = "*"`) y sirve a todas las sedes. La versión vigente es la publicada más reciente cuya `vigente_desde` ya llegó y que no está revocada.
+Con las variables `AP_RULES_SQL_*`, el servicio lee el JSON del motor con una consulta simple, igual en local, dev, qas y prd: una sola fila de `mat_parametro_valor` (código `AP.REGLAS.PAQUETE`) de la versión fija `9f4c993c-92e0-4a6a-9d9a-ca22c6cfbba7` en `mat_parametro_version`. No hay autor, aprobación, publicación ni firma. No se combina con `RULE_SETS_RELEASE_PATH` y requiere `AP_RESOURCE_TRUST_POLICY=pending`.
 
-Ningún cambio se hace editando la tabla: cada versión pasa por el comando de publicación (`npm run build` antes):
+El servicio arma el paquete al vuelo: sede global (`siteId = "*"`), huella SHA-256 del JSON y `ruleSetId = ap-reglas-<huella>`. Si cambia el JSON, cambia el id: la app descarga la versión nueva para las visitas nuevas y las visitas abiertas conservan en el celular la versión con que empezaron.
 
-```bash
-node scripts/rule-set.mjs draft   --file ../motor_reglas_ap/reglas/reglas_ap.json --author autor@fvl.org --source "Acta o fuente"
-node scripts/rule-set.mjs approve --id <ruleSetId> --approver clinico@fvl.org --reference "ACTA-2026-12"
-node scripts/rule-set.mjs publish --id <ruleSetId> --publisher publicador@fvl.org [--from 2027-01-01T05:00:00Z]
-node scripts/rule-set.mjs revoke  --id <ruleSetId> --by publicador@fvl.org --reason ERROR_UMBRAL
-node scripts/rule-set.mjs list
-```
+**Cargar o cambiar el motor (mismo procedimiento en todos los ambientes):**
 
-- **Borrador:** valida el JSON del motor, corre todos sus casos de prueba con `motor_reglas_ap` (`AP_MOTOR_PATH` o la carpeta hermana) y no guarda nada si alguno falla. La versión `AP-base-x.y.z` no se puede repetir: cada cambio sube la versión.
-- **Aprobación clínica:** una persona distinta del autor (usuario activo de `dbo.usuario`).
-- **Publicación:** una tercera persona. Guarda en una sola transacción aprobador, fecha de aprobación, vigencia y huella SHA-256 (lo exige `CK_mat_parametro_version_2`). Con `AP_RESOURCE_TRUST_POLICY=signed` firma con `AP_RULES_SIGNING_KEY_PATH` (Ed25519) y `AP_RULES_SIGNING_KEY_ID`; la llave solo la usa el comando, nunca el API.
-- **Revocación:** el servicio vuelve a entregar la versión vigente anterior.
-- Cada paso queda en `mat_auditoria` y el comando usa un usuario SQL con escritura sobre `mat_parametro_*`; el API usa un usuario de solo lectura.
-- Requiere la migración `db/migrations/001_mat_parametro_valor_texto_max.sql` (amplía `texto` a `NVARCHAR(MAX)`; la aprueba FVL). En local, `db/local/000_mat_parametro_local.sql` crea las tablas si faltan.
+1. Editar `motor_reglas_ap/reglas/reglas_ap.json` (subir `version` cuando cambien reglas o valores).
+2. Generar el script: `node scripts/generar-sql-motor.mjs`. Corre los casos del motor y escribe `db/data/cargar-motor-ap.sql` (ASCII, idempotente).
+3. El DBA ejecuta `db/data/cargar-motor-ap.sql` sobre `BD_CONTROL_PRENATAL`. Crea la fila la primera vez y la actualiza después.
+
+Requiere una vez por ambiente la migración `db/migrations/001_mat_parametro_valor_texto_max.sql` (amplía `texto` a `NVARCHAR(MAX)`, aprobada por FVL). El usuario SQL del servicio solo necesita `SELECT` sobre `mat_parametro_valor`. En local, `db/local/000_mat_parametro_local.sql` crea las tablas si faltan.
 
 ## Pendientes para `dev` y promoción a `qas`
 

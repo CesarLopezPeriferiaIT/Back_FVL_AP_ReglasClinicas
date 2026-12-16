@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
+import { createHash, createPublicKey, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { RuleSetPackage } from '../domain/rule-set.js';
 import { ServiceError } from '../domain/errors.js';
@@ -57,15 +57,4 @@ export function createPackageVerifier(trustPolicy: 'pending' | 'signed', trustPa
       throw new ServiceError('unavailable', 'La firma o la huella de las reglas no coincide.');
     }
   };
-}
-
-/** Firma el manifiesto canónico (sin `signature`) con Ed25519 y devuelve el paquete con su JWS. */
-export function signPackage(pack: RuleSetPackage, privateKeyPem: string, keyId: string): RuleSetPackage {
-  const key = createPrivateKey(privateKeyPem);
-  if (key.asymmetricKeyType !== 'ed25519') throw new Error('La llave de firma de reglas debe ser Ed25519.');
-  const { signature: _previous, ...manifest } = pack;
-  const input = [JSON.stringify({ alg: 'EdDSA', kid: keyId }), canonicalJson(manifest)]
-    .map((part) => Buffer.from(part).toString('base64url')).join('.');
-  const proof = sign(null, Buffer.from(input), key).toString('base64url');
-  return { ...manifest, signature: { profile: 'jcs-jws', keyId, compactJws: `${input}.${proof}` } };
 }
