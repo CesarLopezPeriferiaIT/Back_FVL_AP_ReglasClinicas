@@ -41,7 +41,7 @@ export interface ReleaseAuditPort {
 }
 
 export interface RuleSetReleasePort {
-  saveDraft(ruleSet: RuleSetPackage, authorId: string): Promise<void>;
+  saveDraft(ruleSet: RuleSetPackage, authorId: string, source?: string): Promise<void>;
   recordApproval(ruleSetId: string, version: string, approval: ApprovalRecord): Promise<void>;
   publishAtomically(ruleSet: RuleSetPackage, publication: PublicationRecord): Promise<void>;
   revoke(revocation: RevocationRecord): Promise<void>;

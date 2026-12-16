@@ -14,9 +14,10 @@ export async function saveRuleSetDraft(
   release: RuleSetReleasePort,
   ruleSet: RuleSetPackage,
   authorId: string,
+  source?: string,
 ): Promise<void> {
   validateRuleSet(ruleSet);
-  await release.saveDraft(ruleSet, authorId);
+  await release.saveDraft(ruleSet, authorId, source);
 }
 
 export async function publishRuleSet(
