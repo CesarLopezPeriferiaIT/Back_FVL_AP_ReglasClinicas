@@ -3,3 +3,6 @@ dist/
 .env
 coverage/
 *.log
+
+# Los .sql y sus herramientas viven en la carpeta db/ del proyecto, fuera de este repositorio.
+*.sql
