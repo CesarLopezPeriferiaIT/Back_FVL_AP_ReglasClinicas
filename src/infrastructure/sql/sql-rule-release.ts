@@ -8,7 +8,7 @@ import type { SqlClient } from './sql-client.js';
 /**
  * Motor de reglas AP desde `BD_CONTROL_PRENATAL`: una consulta simple, igual en todos los ambientes.
  * El JSON del motor vive en una sola fila de `mat_parametro_valor` (código `AP.REGLAS.PAQUETE`) de la
- * versión fija `AP_RULES_VERSION_ID`, y se actualiza en el mismo lugar con `db/data/cargar-motor-ap.sql`.
+ * versión fija `AP_RULES_VERSION_ID`, y se actualiza en el mismo lugar con `db/reglas-clinicas/data/cargar-motor-ap.sql` (carpeta db/ del proyecto).
  * El servicio arma el paquete al vuelo: su `ruleSetId` sale de la huella del contenido, así la app
  * detecta cada cambio y las visitas abiertas conservan en el celular el paquete con que empezaron.
  */
