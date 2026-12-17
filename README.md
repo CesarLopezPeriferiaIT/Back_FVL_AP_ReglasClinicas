@@ -50,10 +50,10 @@ El servicio arma el paquete al vuelo: sede global (`siteId = "*"`), huella SHA-2
 **Cargar o cambiar el motor (mismo procedimiento en todos los ambientes):**
 
 1. Editar `motor_reglas_ap/reglas/reglas_ap.json` (subir `version` cuando cambien reglas o valores).
-2. Generar el script: `node scripts/generar-sql-motor.mjs`. Corre los casos del motor y escribe `db/data/cargar-motor-ap.sql` (ASCII, idempotente).
-3. El DBA ejecuta `db/data/cargar-motor-ap.sql` sobre `BD_CONTROL_PRENATAL`. Crea la fila la primera vez y la actualiza después.
+2. Generar el script: `node db/reglas-clinicas/generar-sql-motor.mjs` (desde la carpeta del proyecto). Corre los casos del motor y escribe `db/reglas-clinicas/data/cargar-motor-ap.sql` (ASCII, idempotente).
+3. El DBA ejecuta `db/reglas-clinicas/data/cargar-motor-ap.sql` sobre `BD_CONTROL_PRENATAL`. Crea la fila la primera vez y la actualiza después.
 
-Requiere una vez por ambiente la migración `db/migrations/001_mat_parametro_valor_texto_max.sql` (amplía `texto` a `NVARCHAR(MAX)`, aprobada por FVL). El usuario SQL del servicio solo necesita `SELECT` sobre `mat_parametro_valor`. En local, `db/local/000_mat_parametro_local.sql` crea las tablas si faltan.
+Los `.sql` y el generador no viven en este repositorio: están en la carpeta `db/reglas-clinicas/` del proyecto. Requiere una vez por ambiente la migración `db/reglas-clinicas/migrations/001_mat_parametro_valor_texto_max.sql` (amplía `texto` a `NVARCHAR(MAX)`, aprobada por FVL). El usuario SQL del servicio solo necesita `SELECT` sobre `mat_parametro_valor`. En local, `db/reglas-clinicas/local/000_mat_parametro_local.sql` crea las tablas si faltan.
 
 ## Pendientes para `dev` y promoción a `qas`
 
