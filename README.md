@@ -26,6 +26,10 @@ No se incluyen secretos en el repositorio. Copia `.env.example` a una configurac
 
 `AUTHORIZATION_FACADE_URL` configura la base de la fachada interna de identidad. El cliente mTLS está implementado; la URL y certificados deben apuntar al proveedor habilitado para el ambiente. La confianza de paquetes es opcional en `pending` y obligatoria en `signed`.
 
+El certificado de cliente, la llave y la CA se configuran como archivos montados (`AP_IDENTITY_MTLS_CERT_PATH`, `AP_IDENTITY_MTLS_KEY_PATH`, `AP_IDENTITY_MTLS_CA_PATH`) o, donde el runtime solo entrega variables (archivos de entorno de ECS), como PEM en base64 de una sola línea (`AP_IDENTITY_MTLS_CERT_PEM_BASE64`, `AP_IDENTITY_MTLS_KEY_PEM_BASE64`, `AP_IDENTITY_MTLS_CA_PEM_BASE64`). Por cada pieza, ruta o PEM, no ambos.
+
+Despliegue en dev: `buildspec.yml` (CodeBuild) construye la imagen, la publica en ECR `ap-reglas-clinicas-back-dev` con la etiqueta del commit y `dev-latest`, y genera `imagedefinitions.json` para el contenedor `reglas-clinicas` de ECS.
+
 ## API candidata
 
 El gateway institucional define el prefijo `/backend/{ambiente}/v1`; el contrato candidato usa `dev` por defecto y limita los ambientes a `dev`, `qas` y `prd`. El host y las rutas por ambiente se homologan según D-08. El servicio expone el segmento `/ap`:
