@@ -4,9 +4,9 @@ Servicio candidato para HU-34: consulta de paquetes de reglas clínicas versiona
 
 ## Estado
 
-Para servir una publicación aprobada, configura la fachada mTLS, el volumen de solo lectura y el almacén de llaves públicas según el [runbook por ambiente](../aidlc-docs/construction/build-and-test/ap-integracion-backend.md).
+Mientras FVL define el perfil, configura explícitamente `AP_RESOURCE_TRUST_POLICY=pending` en `local`, `dev`, `qas` y `prd`. Si falta la variable, el servicio conserva el modo estricto `signed`. En `pending` mantiene autenticación, autorización, vigencia, compatibilidad, estructura y SHA-256, pero no requiere firma ni referencia de aprobación. Al confirmar FVL, configura `signed` y el trust store en todos los ambientes.
 
-La implementación local incluye adaptadores configurables para identidad mTLS y publicaciones firmadas montadas en solo lectura. U-03 valida vigencia, compatibilidad, integridad y firma antes de servir un paquete. La prueba E2E local usa un paquete sintético sin lógica clínica. El servicio falla cerrado con `503` si faltan la fachada, el release o la confianza criptográfica. Esta evidencia no aprueba el perfil institucional, las llaves ni el contenido clínico.
+La implementación local incluye adaptadores configurables para identidad mTLS y publicaciones montadas en solo lectura. El E2E local usa un paquete sintético sin lógica clínica. Su disponibilidad técnica no representa aprobación clínica ni autoriza su uso asistencial.
 
 FVL confirmó que `local`, `dev`, `qas` y `prd` deben usar las mismas reglas y contenidos oficiales. Se publica una misma revisión y se verifica que conserve sus identificadores y huellas en cada entorno; cada ambiente mantiene configuración y credenciales propias. La publicación clínica, sus referencias de aprobación, las llaves de confianza, el host/gateway y la conexión mTLS institucional aún deben habilitarse. La promoción prevista es `dev` → `qas` → `prd` con el mismo digest OCI.
 
@@ -24,7 +24,11 @@ FVL confirmó que `local`, `dev`, `qas` y `prd` deben usar las mismas reglas y c
 
 No se incluyen secretos en el repositorio. Copia `.env.example` a una configuración local y define solo valores no secretos aprobados.
 
-`AUTHORIZATION_FACADE_URL` configura la base de la fachada interna de identidad. El cliente mTLS está implementado; la URL y certificados deben apuntar al proveedor habilitado para el ambiente. Dejar vacía la fachada o la confianza mantiene el servicio cerrado.
+`AUTHORIZATION_FACADE_URL` configura la base de la fachada interna de identidad. El cliente mTLS está implementado; la URL y certificados deben apuntar al proveedor habilitado para el ambiente. La confianza de paquetes es opcional en `pending` y obligatoria en `signed`.
+
+El certificado de cliente, la llave y la CA se configuran como archivos montados (`AP_IDENTITY_MTLS_CERT_PATH`, `AP_IDENTITY_MTLS_KEY_PATH`, `AP_IDENTITY_MTLS_CA_PATH`) o, donde el runtime solo entrega variables (archivos de entorno de ECS), como PEM en base64 de una sola línea (`AP_IDENTITY_MTLS_CERT_PEM_BASE64`, `AP_IDENTITY_MTLS_KEY_PEM_BASE64`, `AP_IDENTITY_MTLS_CA_PEM_BASE64`). Por cada pieza, ruta o PEM, no ambos.
+
+Despliegue en dev: `buildspec.yml` (CodeBuild) construye la imagen, la publica en ECR `ap-reglas-clinicas-back-dev` con la etiqueta del commit y `dev-latest`, y genera `imagedefinitions.json` para el contenedor `reglas-clinicas` de ECS.
 
 ## API candidata
 
@@ -39,7 +43,21 @@ Las rutas de reglas requieren `Authorization: Bearer ...` y `X-API-Key`. La vali
 
 ## Publicación y paquetes
 
-No hay endpoints públicos para autoría, aprobación, publicación o revocación. El adaptador de lectura valida publicaciones firmadas montadas por un proceso externo y conserva la referencia de aprobación declarada. El esquema local valida la forma base de `motor_reglas_ap` `AP-base-1.0.0`; no representa aprobación clínica ni sustituye D-04. El JSON de origen y el fixture E2E no se activan como paquete asistencial por el hecho de pasar validaciones técnicas.
+No hay endpoints públicos para autoría, aprobación, publicación o revocación. En `pending`, el servicio valida estructura y SHA-256 sin exigir firma ni referencia de aprobación. En `signed`, valida el perfil de firma y conserva la referencia de aprobación declarada. El esquema acepta versiones `AP-base-MAJOR.MINOR.PATCH` del motor (incluida la actual `AP-base-1.3.0`); la app valida compatibilidad con el evaluador (`evaluatorCompatibility`) y usa el paquete descargado. La validación estructural no representa aprobación clínica ni sustituye D-04.
+
+## Motor de reglas desde la base de datos (`BD_CONTROL_PRENATAL`)
+
+Con las variables `AP_RULES_SQL_*`, el servicio lee el JSON del motor con una consulta simple, igual en local, dev, qas y prd: una sola fila de `mat_parametro_valor` (código `AP.REGLAS.PAQUETE`) de la versión fija `9f4c993c-92e0-4a6a-9d9a-ca22c6cfbba7` en `mat_parametro_version`. No hay autor, aprobación, publicación ni firma. No se combina con `RULE_SETS_RELEASE_PATH` y requiere `AP_RESOURCE_TRUST_POLICY=pending`.
+
+El servicio arma el paquete al vuelo: sede global (`siteId = "*"`), huella SHA-256 del JSON y `ruleSetId = ap-reglas-<huella>`. Si cambia el JSON, cambia el id: la app descarga la versión nueva para las visitas nuevas y las visitas abiertas conservan en el celular la versión con que empezaron.
+
+**Cargar o cambiar el motor (mismo procedimiento en todos los ambientes):**
+
+1. Editar `motor_reglas_ap/reglas/reglas_ap.json` (subir `version` cuando cambien reglas o valores).
+2. Generar el script: `node db/reglas-clinicas/generar-sql-motor.mjs` (desde la carpeta del proyecto). Corre los casos del motor y escribe `db/reglas-clinicas/data/cargar-motor-ap.sql` (ASCII, idempotente).
+3. El DBA ejecuta `db/reglas-clinicas/data/cargar-motor-ap.sql` sobre `BD_CONTROL_PRENATAL`. Crea la fila la primera vez y la actualiza después.
+
+Los `.sql` y el generador no viven en este repositorio: están en la carpeta `db/reglas-clinicas/` del proyecto. Requiere una vez por ambiente la migración `db/reglas-clinicas/migrations/001_mat_parametro_valor_texto_max.sql` (amplía `texto` a `NVARCHAR(MAX)`, aprobada por FVL). El usuario SQL del servicio solo necesita `SELECT` sobre `mat_parametro_valor`. En local, `db/reglas-clinicas/local/000_mat_parametro_local.sql` crea las tablas si faltan.
 
 ## Pendientes para `dev` y promoción a `qas`
 
